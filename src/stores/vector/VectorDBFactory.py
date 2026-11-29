@@ -1,10 +1,10 @@
 from .VectorDBEnums import VectorDBEnums
 from .providers import QdrantDBProvider, PGVectorProvider
 from controllers.BaseController import BaseController
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 class VectorDBFactory:
-    def __init__(self, config, db_client: sessionmaker=None):
+    def __init__(self, config, db_client: async_sessionmaker=None):
         self.config = config
         self.base_controller = BaseController()
         self.db_client = db_client

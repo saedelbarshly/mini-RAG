@@ -1,20 +1,21 @@
 from .minirag_base import SQLAlchemyBase
-from sqlalchemy import Column, Integer, DateTime, func
+from sqlalchemy import DateTime, Integer, func
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from datetime import datetime
 import uuid
 
 
 class Project(SQLAlchemyBase):
-    
+
     __tablename__ = "projects"
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    project_uuid = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False)
-    
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-    
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_uuid: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
     # relationship
-    assets = relationship("Asset", back_populates="project")
-    chunks = relationship("DataChunk", back_populates="project")
+    assets: Mapped[list["Asset"]] = relationship(back_populates="project")
+    chunks: Mapped[list["DataChunk"]] = relationship(back_populates="project")
