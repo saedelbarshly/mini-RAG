@@ -1,28 +1,34 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from routes import base, data, nlp, user
 from helpers.config import get_settings
 from stores.llm.LLMFactory import LLMFactory
 from stores.vector.VectorDBFactory import VectorDBFactory
 from stores.llm.templates.template_parser import TemplateParser
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker
-
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.engine import URL
 from utils.metrics import setup_metrics
 
-app = FastAPI()
 
-setup_metrics(app=app)
-
-@app.on_event("startup")
-async def startup_db_clinet():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # --- startup ---
     settings = get_settings()
     
-    postgres_conn = f"postgresql+psycopg://{settings.POSTGRES_USERNAME}:{settings.POSTGRES_PASSWORD}@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_MAIN_DATABASE}"
-    app.db_engine = create_async_engine(postgres_conn)
+    postgres_url = URL.create(
+        "postgresql+psycopg",
+        username=settings.POSTGRES_USERNAME,
+        password=settings.POSTGRES_PASSWORD,
+        host=settings.POSTGRES_HOST,
+        port=int(settings.POSTGRES_PORT),
+        database=settings.POSTGRES_MAIN_DATABASE,
+    )
+    app.db_engine = create_async_engine(postgres_url)
 
-    app.db_client = sessionmaker(
+
+    app.db_client = async_sessionmaker(
         app.db_engine,
-        class_=AsyncSession,
         expire_on_commit=False
     )
 
@@ -44,12 +50,18 @@ async def startup_db_clinet():
         language=settings.PRIMARY_LANG,
         default_language=settings.DEFAULT_LANG
     )
-    
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    await app.db_engine.dispose()
-    await app.vector_db_client.disconnect()
+    try:
+        yield
+    finally:
+        # --- shutdown ---
+        await app.vector_db_client.disconnect()
+        await app.db_engine.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
+
+setup_metrics(app=app)
 
 
 app.include_router(base.base_router)
