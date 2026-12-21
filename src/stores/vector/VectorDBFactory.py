@@ -31,6 +31,6 @@ class VectorDBFactory:
                default_vector_size=self.config.EMBEDDING_MODEL_SIZE,
                index_threshold=self.config.VECTOR_DB_PGVECTOR_INDEX_THRESHOLD
            )
-        
-        return None
+
+        raise ValueError(f"Unsupported VECTOR_DB_BACKEND: {provider!r}")
     
