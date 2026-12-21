@@ -40,7 +40,7 @@ async def get_current_user(
     except ValueError:
         raise credentials_exception
 
-    user_model = await UserModel.create_instance(db_client=request.app.db_client)
+    user_model = await UserModel.create_instance(db_client=request.app.state.db_client)
     user = await user_model.get_user_by_uuid(user_uuid)
     if user is None:
         raise credentials_exception

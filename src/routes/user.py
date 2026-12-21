@@ -18,7 +18,7 @@ user_router = APIRouter(
 
 @user_router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register_user(request: Request, register_request: RegisterRequest):
-    user_model = await UserModel.create_instance(db_client=request.app.db_client)
+    user_model = await UserModel.create_instance(db_client=request.app.state.db_client)
     settings = get_settings()
     user_controller = UserController(
         secert_key=settings.SECRET_KEY,
@@ -78,7 +78,7 @@ async def user_login(
     request: Request,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ):
-    user_model = await UserModel.create_instance(db_client=request.app.db_client)
+    user_model = await UserModel.create_instance(db_client=request.app.state.db_client)
     settings = get_settings()
     user_controller = UserController(
         secert_key=settings.SECRET_KEY,

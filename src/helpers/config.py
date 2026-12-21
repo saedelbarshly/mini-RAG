@@ -1,5 +1,7 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional, List
+
+from pydantic_settings import BaseSettings
+
 
 class Setting(BaseSettings):
     APP_NAME: str
@@ -18,7 +20,7 @@ class Setting(BaseSettings):
     OPEND_AI_URL: str = None
     COHERE_API_KEY: str = None
 
-    GENERATION_MODLE_ID: str = None
+    GENERATION_MODEL_ID: str = None
     EMBEDDING_MODEL_ID: str = None
     EMBEDDING_MODEL_SIZE: int = None
 

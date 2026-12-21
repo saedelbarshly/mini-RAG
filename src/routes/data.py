@@ -26,7 +26,7 @@ data_router = APIRouter(
 async def uploadData(request: Request, project_id: int, file: UploadFile, app_setting: Setting = Depends(get_settings)):
 
     project_model = await ProjectModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
 
     project = await project_model.get_project_or_create_one(
@@ -70,7 +70,7 @@ async def uploadData(request: Request, project_id: int, file: UploadFile, app_se
         
     # store asset into database    
     asset_model  = await AssetModel.creat_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     asset_resource = Asset(
@@ -98,15 +98,15 @@ async def process_project(request: Request, project_id: int, process_request: Pr
     do_reset = process_request.do_reset
 
     project_model = await ProjectModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     asset_model  = await AssetModel.creat_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     chunk_model = await ChunkModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
 
     project = await project_model.get_project(
@@ -114,10 +114,10 @@ async def process_project(request: Request, project_id: int, process_request: Pr
     )
     
     nlp_controller = NLPController(
-       vector_db_client=request.app.vector_db_client,
-       generation_client=request.app.generation_client,
-       embedding_client=request.app.embedding_client,
-       template_parser=request.app.template_parser
+       vector_db_client=request.app.state.vector_db_client,
+       generation_client=request.app.state.generation_client,
+       embedding_client=request.app.state.embedding_client,
+       template_parser=request.app.state.template_parser
     )
 
     if not project:
@@ -174,7 +174,7 @@ async def process_project(request: Request, project_id: int, process_request: Pr
     
     if do_reset == 1:
         collection_name = nlp_controller.create_collection_name(project_id=project_id)
-        _ = await request.app.vector_db_client.delete_collection(collection_name=collection_name)
+        _ = await request.app.state.vector_db_client.delete_collection(collection_name=collection_name)
         
         deleted_count = await chunk_model.delete_chunks_by_project_id(
             project_id=project.id

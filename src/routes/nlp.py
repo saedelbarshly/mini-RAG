@@ -21,11 +21,11 @@ nlp_router = APIRouter(
 async def index_project(request: Request,project_id: int,push_request: PushRequest):
     
     project_model = await ProjectModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     chunk_model = await ChunkModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     project = await project_model.get_project(
@@ -41,10 +41,10 @@ async def index_project(request: Request,project_id: int,push_request: PushReque
         )
         
     nlp_controller = NLPController(
-       vector_db_client=request.app.vector_db_client,
-       generation_client=request.app.generation_client,
-       embedding_client=request.app.embedding_client,
-       template_parser=request.app.template_parser
+       vector_db_client=request.app.state.vector_db_client,
+       generation_client=request.app.state.generation_client,
+       embedding_client=request.app.state.embedding_client,
+       template_parser=request.app.state.template_parser
     )
     
     # reset once before indexing, not on every page (that would wipe earlier pages)
@@ -57,9 +57,9 @@ async def index_project(request: Request,project_id: int,push_request: PushReque
     idx = 0
     
     collection_name = nlp_controller.create_collection_name(project_id)
-    _ = await request.app.vector_db_client.create_collection(
+    _ = await request.app.state.vector_db_client.create_collection(
         collection_name=collection_name,
-        embedding_size=request.app.embedding_client.embedding_size,
+        embedding_size=request.app.state.embedding_client.embedding_size,
         do_reset=push_request.do_reset
     )
     
@@ -110,7 +110,7 @@ async def index_project(request: Request,project_id: int,push_request: PushReque
 async def index_info(request: Request,project_id: int):
     
     project_model = await ProjectModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     project = await project_model.get_project(
@@ -126,10 +126,10 @@ async def index_info(request: Request,project_id: int):
         )
     
     nlp_controller = NLPController(
-       vector_db_client=request.app.vector_db_client,
-       generation_client=request.app.generation_client,
-       embedding_client=request.app.embedding_client,
-       template_parser=request.app.template_parser
+       vector_db_client=request.app.state.vector_db_client,
+       generation_client=request.app.state.generation_client,
+       embedding_client=request.app.state.embedding_client,
+       template_parser=request.app.state.template_parser
     )
     
     collection_info = await nlp_controller.get_vector_db_collection_info(
@@ -148,7 +148,7 @@ async def index_info(request: Request,project_id: int):
 async def search_index(request: Request, project_id: int, search_request: SearchRequest):
     
     project_model = await ProjectModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     project = await project_model.get_project(
@@ -164,10 +164,10 @@ async def search_index(request: Request, project_id: int, search_request: Search
         )
     
     nlp_controller = NLPController(
-       vector_db_client=request.app.vector_db_client,
-       generation_client=request.app.generation_client,
-       embedding_client=request.app.embedding_client,
-       template_parser=request.app.template_parser
+       vector_db_client=request.app.state.vector_db_client,
+       generation_client=request.app.state.generation_client,
+       embedding_client=request.app.state.embedding_client,
+       template_parser=request.app.state.template_parser
     )
     
     results = await nlp_controller.search_vector_db_collection(
@@ -194,7 +194,7 @@ async def search_index(request: Request, project_id: int, search_request: Search
 async def answer_rag(request: Request, project_id: int, search_request: SearchRequest):
     
     project_model = await ProjectModel.create_instance(
-        db_client=request.app.db_client
+        db_client=request.app.state.db_client
     )
     
     project = await project_model.get_project(
@@ -210,10 +210,10 @@ async def answer_rag(request: Request, project_id: int, search_request: SearchRe
         )
     
     nlp_controller = NLPController(
-       vector_db_client=request.app.vector_db_client,
-       generation_client=request.app.generation_client,
-       embedding_client=request.app.embedding_client,
-       template_parser=request.app.template_parser
+       vector_db_client=request.app.state.vector_db_client,
+       generation_client=request.app.state.generation_client,
+       embedding_client=request.app.state.embedding_client,
+       template_parser=request.app.state.template_parser
     )
     
     answer, full_prompt, chat_history = await nlp_controller.answer_rag_question(
