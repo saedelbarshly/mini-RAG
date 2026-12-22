@@ -1,0 +1,31 @@
+packages:
+  - apps/*
+  - features/*
+  - packages/*
+
+# One version of each dependency for the whole workspace.
+catalog:
+  '@axe-core/playwright': 4.14.1
+  '@fontsource-variable/stix-two-text': 5.3.1
+  '@fontsource-variable/wix-madefor-display': 5.3.1
+  '@fontsource-variable/wix-madefor-text': 5.3.1
+  '@playwright/test': 1.66.1
+  '@tailwindcss/postcss': 4.3.5
+  '@testing-library/react': 16.3.3
+  '@types/node': 26.6.12
+  '@types/react': 19.3.4
+  '@types/react-dom': 19.3.0
+  # eslint-plugin-react, used by eslint-config-next, does not support ESLint 10 yet
+  eslint: 9.39.5
+  eslint-config-next: 16.5.3
+  jsdom: 31.3.0
+  next: 16.5.3
+  prettier: 3.10.3
+  react: 19.3.1
+  react-aria-components: 1.23.0
+  react-dom: 19.3.1
+  tailwindcss: 4.3.5
+  turbo: 2.11.17
+  # eslint-config-next 16.5 supports TypeScript below 6.1
+  typescript: 6.0.3
+  vitest: 5.1.2

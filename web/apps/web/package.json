@@ -1,0 +1,37 @@
+{
+  "name": "@minirag/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "typecheck": "next typegen && tsc",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@minirag/ask": "workspace:*",
+    "@minirag/auth": "workspace:*",
+    "@minirag/files": "workspace:*",
+    "@minirag/ui": "workspace:*",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-aria-components": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/postcss": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:"
+  },
+  "browserslist": [
+    "chrome >= 123",
+    "edge >= 123",
+    "firefox >= 121",
+    "safari >= 17.5"
+  ]
+}

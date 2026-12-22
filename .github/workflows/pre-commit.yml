@@ -1,0 +1,22 @@
+name: pre-commit
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Run the hook on everything this pull request adds
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        # Moving HEAD back leaves the whole pull request staged, which is what the hook reads.
+        run: |
+          git reset --soft "$(git merge-base "$BASE" HEAD)"
+          bash .githooks/pre-commit

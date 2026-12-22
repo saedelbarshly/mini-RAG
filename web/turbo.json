@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
+      "env": ["SHOW_DESIGN_PAGE"]
+    },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test": {},
+    "e2e": { "dependsOn": ["build"], "cache": false, "passThroughEnv": ["CI"] },
+    "dev": { "cache": false, "persistent": true }
+  },
+  "boundaries": {
+    "tags": {
+      "feature": { "dependencies": { "deny": ["feature", "app"] } },
+      "shared": { "dependencies": { "deny": ["feature", "app"] } }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import '@minirag/ui/styles.css';
+
+/* Workspace packages sit outside this app, so Tailwind has to be told to read them. */
+@source '../../../packages/ui/src';
+@source '../../../features';

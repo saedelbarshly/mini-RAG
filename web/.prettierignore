@@ -1,0 +1,8 @@
+.next
+.turbo
+pnpm-lock.yaml
+next-env.d.ts
+packages/api-client/contract.yaml
+packages/api-client/src/generated
+test-results
+playwright-report
