@@ -1,0 +1,105 @@
+/*
+ * Every colour, font, corner and shadow in the app.
+ *
+ * light-dark(a, b) is a in light mode and b in dark mode.
+ * Each token becomes a utility: --color-panel gives bg-panel, text-panel and border-panel.
+ */
+@theme static {
+  --color-*: initial;
+
+  /* Surfaces, from the back to the front */
+  --color-canvas: light-dark(#e6eaf2, #171b26);
+  --color-panel: light-dark(#fafbfd, #1f2432);
+  --color-raised: light-dark(#ffffff, #282e3e);
+
+  /* A printed page. Slightly dimmed in dark mode, but still paper */
+  --color-sheet: light-dark(#ffffff, #e3e6ed);
+  --color-sheet-ink: #333a4a;
+
+  /* Text and lines */
+  --color-ink: light-dark(#2c3448, #dce1ed);
+  --color-soft: light-dark(#5c6780, #9ea8be);
+  --color-line: light-dark(#d9dfea, #323a4d);
+  --color-field: light-dark(#8691a8, #6d7892);
+  --color-hover: light-dark(#dde3ee, #262c3b);
+
+  /* Actions */
+  --color-accent: light-dark(#4d5da6, #a9b5ee);
+  --color-accent-hover: light-dark(#414f91, #bcc6f4);
+  --color-on-accent: light-dark(#ffffff, #1b2136);
+
+  --color-bad: light-dark(#a43f45, #eda3a5);
+
+  /* Filled in by the hue-* classes below */
+  --color-tint: var(--color-canvas);
+  --color-mid: var(--color-line);
+  --color-deep: var(--color-ink);
+  /* Text on a mid background */
+  --color-on-mid: light-dark(#22304a, #ffffff);
+
+  --font-display: 'Wix Madefor Display Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-text: 'Wix Madefor Text Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --font-page: 'STIX Two Text Variable', Cambria, Georgia, serif;
+
+  --animate-arrive: arrive 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  --animate-lay: lay 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-sweep: sweep 0.7s 0.28s cubic-bezier(0.4, 0, 0.2, 1) both;
+
+  --radius-control: 13px;
+  --radius-row: 14px;
+  --radius-window: 26px;
+
+  --shadow-lift:
+    0 1px 2px light-dark(rgb(52 64 98 / 0.06), rgb(0 0 0 / 0.2)),
+    0 12px 32px -12px light-dark(rgb(52 64 98 / 0.18), rgb(0 0 0 / 0.5));
+  --shadow-sheet:
+    0 1px 1px light-dark(rgb(52 64 98 / 0.1), transparent),
+    0 22px 44px -18px light-dark(rgb(52 64 98 / 0.34), rgb(0 0 0 / 0.65));
+}
+
+/*
+ * A hue belongs to one thing, such as a file, and follows it everywhere.
+ * Put the class on an element, then use bg-tint, bg-mid and text-deep inside it.
+ */
+@layer components {
+  .hue-sky {
+    --color-tint: light-dark(#dbe8f7, #26374e);
+    --color-mid: light-dark(#a5c6eb, #46698f);
+    --color-deep: light-dark(#2c5786, #b3d1f3);
+  }
+  .hue-peach {
+    --color-tint: light-dark(#fbe5d3, #3b3239);
+    --color-mid: light-dark(#f2bf96, #835c4b);
+    --color-deep: light-dark(#83481c, #f3c9a6);
+  }
+  .hue-mint {
+    --color-tint: light-dark(#d8eee3, #233e35);
+    --color-mid: light-dark(#9ad1b7, #3d705a);
+    --color-deep: light-dark(#1f6046, #a8dcc4);
+  }
+  .hue-lilac {
+    --color-tint: light-dark(#e8e1f6, #373050);
+    --color-mid: light-dark(#c4b4e8, #655693);
+    --color-deep: light-dark(#594290, #d1c3f1);
+  }
+}
+
+/* An answer appears, a page is laid down, a highlight is drawn. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes lay {
+  from {
+    opacity: 0;
+    transform: translateY(16px) rotate(0.6deg);
+  }
+}
+@keyframes sweep {
+  from {
+    background-size: 0 100%;
+  }
+}
