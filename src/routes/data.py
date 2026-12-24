@@ -7,8 +7,9 @@ import aiofiles
 from models import ResponseSignal,AssetType
 import logging
 
-from models.db_schemes import DataChunk, Asset
+from models.db_schemes import DataChunk, Asset, Project, User
 from .schemes.data import ProcessRequest
+from .dependencies import get_current_project, get_current_user, project_not_found_exception
 from models.ProjectModel import ProjectModel
 from models.ChunkModel import ChunkModel
 from models.AssetModel import AssetModel
@@ -19,19 +20,24 @@ logger = logging.getLogger('uvicorn.error')
 
 data_router = APIRouter(
     prefix="/api/v1/data",
-    tags=["api_v1", "data"]
+    tags=["api_v1", "data"],
+    dependencies=[Depends(get_current_user)]
 )
 
 @data_router.post("/upload/{project_id}")
-async def uploadData(request: Request, project_id: int, file: UploadFile, app_setting: Setting = Depends(get_settings)):
+async def uploadData(request: Request, project_id: int, file: UploadFile, app_setting: Setting = Depends(get_settings), current_user: User = Depends(get_current_user)):
 
     project_model = await ProjectModel.create_instance(
         db_client=request.app.state.db_client
     )
 
     project = await project_model.get_project_or_create_one(
-        project_id=project_id
+        project_id=project_id,
+        owner_id=current_user.id
     )
+
+    if project is None:
+        raise project_not_found_exception()
 
     data_controller = DataController()
     # validate the file properties
@@ -91,16 +97,12 @@ async def uploadData(request: Request, project_id: int, file: UploadFile, app_se
     
     
 @data_router.post("/process/{project_id}")
-async def process_project(request: Request, project_id: int, process_request: ProcessRequest):
+async def process_project(request: Request, project_id: int, process_request: ProcessRequest, project: Project = Depends(get_current_project)):
     
     chunk_size = process_request.chunk_size   
     chunk_overlap = process_request.overlap_size
     do_reset = process_request.do_reset
 
-    project_model = await ProjectModel.create_instance(
-        db_client=request.app.state.db_client
-    )
-    
     asset_model  = await AssetModel.creat_instance(
         db_client=request.app.state.db_client
     )
@@ -109,24 +111,12 @@ async def process_project(request: Request, project_id: int, process_request: Pr
         db_client=request.app.state.db_client
     )
 
-    project = await project_model.get_project(
-        project_id=project_id
-    )
-    
     nlp_controller = NLPController(
        vector_db_client=request.app.state.vector_db_client,
        generation_client=request.app.state.generation_client,
        embedding_client=request.app.state.embedding_client,
        template_parser=request.app.state.template_parser
     )
-
-    if not project:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.PROJECT_NOT_FOUND.value
-            }
-        )
 
     project_file_ids = {}
     if process_request.file_id:

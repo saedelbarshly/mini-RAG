@@ -45,8 +45,8 @@ class UserController(BaseController):
         encoded_jwt = jwt.encode(to_encode, self.secert_key, self.algorithm)
         return encoded_jwt
 
-    def verify_access_token(self, token: str) -> str | None:
-        """Validate a JWT and return its subject, or None if it is invalid."""
+    def verify_access_token(self, token: str) -> tuple[str, int] | None:
+        """Validate a JWT and return its subject and token version, or None if it is invalid."""
         try:
             payload = jwt.decode(
                 token,
@@ -59,4 +59,8 @@ class UserController(BaseController):
         subject = payload.get("sub")
         if not isinstance(subject, str) or not subject:
             return None
-        return subject
+
+        version = payload.get("ver")
+        if type(version) is not int:
+            return None
+        return subject, version

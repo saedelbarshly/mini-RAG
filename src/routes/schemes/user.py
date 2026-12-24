@@ -9,6 +9,20 @@ class RegisterRequest(UserBase):
     password: str = Field(..., min_length=8, max_length=128)
 
 
+class EmailRequest(BaseModel):
+    """For resend-code and forgot-password."""
+    email: EmailStr = Field(...)
+
+
+class VerifyEmailRequest(EmailRequest):
+    code: str = Field(..., min_length=4, max_length=10, pattern=r"^[0-9]+$")
+
+
+class ResetPasswordRequest(VerifyEmailRequest):
+    # Same limits as RegisterRequest.
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
 class LoginRequest(BaseModel):
     email: EmailStr = Field(...)
     password: str = Field(..., max_length=128)

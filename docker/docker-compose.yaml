@@ -6,7 +6,8 @@ services:
       dockerfile: docker/minirag/Dockerfile
     container_name: fastapi
     ports:
-      - "8000:8000"
+      # This machine only: everyone else goes through nginx, which limits requests.
+      - "127.0.0.1:8000:8000"
     volumes:
       - fastapi_data:/app/assets
     networks:
@@ -60,6 +61,17 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  # Catches every email instead of sending it. Read them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    networks:
+      - backend
+    restart: always
 
   qdrant:
     image: qdrant/qdrant:latest

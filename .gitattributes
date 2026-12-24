@@ -1,2 +1,4 @@
 # Keep the shared Bash hook executable on Unix after a Windows checkout.
 .githooks/pre-commit text eol=lf
+# Shell scripts run inside Linux containers.
+*.sh text eol=lf
