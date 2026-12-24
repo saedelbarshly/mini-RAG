@@ -18,8 +18,8 @@ class User(SQLAlchemyBase):
 
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    code: Mapped[str | None] = mapped_column(String(5), nullable=True)
-    code_expire_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Copied into every token. Raising it makes the older tokens stop working.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

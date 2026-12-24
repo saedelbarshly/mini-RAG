@@ -1,1 +1,1 @@
-from models.db_schemes.minirag.schemes import Project, Asset, DataChunk, RetrievedDocument, User
+from models.db_schemes.minirag.schemes import Project, Asset, DataChunk, RetrievedDocument, User, UserCode

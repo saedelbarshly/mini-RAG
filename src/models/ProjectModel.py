@@ -3,6 +3,7 @@ from .db_schemes import Project
 from .enums.DataBaseEnum import DataBaseEnum
 from sqlalchemy.future import select
 from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert
 
 
 
@@ -30,29 +31,49 @@ class ProjectModel(BaseDataModel):
 
 
 
-    async def get_project(self, project_id: int) -> Project:
+    async def get_project(self, project_id: int, owner_id: int) -> Project | None:
         """
-        Retrieve a project from the database by its id.
+        Retrieve a user's project from the database by its id.
 
         Args:
             project_id (int): The ID of the project to retrieve.
+            owner_id (int): The ID of the user who must own it.
 
         Returns:
-            Project: The retrieved project object, or None if not found.
+            Project: The retrieved project object, or None if it does not exist
+            or belongs to someone else.
         """
         async with self.db_client() as session:
-            query = select(Project).where(Project.id == project_id)
+            query = select(Project).where(
+                Project.id == project_id,
+                Project.owner_id == owner_id
+            )
             result = await session.execute(query)
             return result.scalar_one_or_none()
 
 
-    async def get_project_or_create_one(self, project_id: int) -> Project:
+    async def get_project_or_create_one(self, project_id: int, owner_id: int) -> Project | None:
+        """
+        Retrieve a user's project, creating it if the id is free.
 
-        project = await self.get_project(project_id=project_id)
-        if project is None:
-            project = await self.create_project(project=Project(id=project_id))
+        Args:
+            project_id (int): The ID of the project.
+            owner_id (int): The ID of the user who owns it, or will own it.
 
-        return project
+        Returns:
+            Project: The project, or None if it belongs to someone else.
+        """
+        # Does nothing if the id is taken, also when two requests arrive together.
+        query = insert(Project).values(
+            id=project_id,
+            owner_id=owner_id
+        ).on_conflict_do_nothing(index_elements=[Project.id])
+
+        async with self.db_client() as session:
+            async with session.begin():
+                await session.execute(query)
+
+        return await self.get_project(project_id=project_id, owner_id=owner_id)
 
 
 

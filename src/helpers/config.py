@@ -1,5 +1,6 @@
 from typing import Optional, List
 
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
@@ -47,6 +48,18 @@ class Setting(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str="HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int=60
+
+    OTP_EXPIRE_MINUTES: int = Field(default=5, gt=0)
+    OTP_LENGTH: int = Field(default=6, ge=4, le=10)
+    OTP_MAX_ATTEMPTS: int = Field(default=5, gt=0)
+    OTP_RESEND_SECONDS: int = Field(default=60, gt=0)
+
+    SMTP_HOST: str="localhost"
+    SMTP_PORT: int=1025
+    SMTP_USERNAME: str=""
+    SMTP_PASSWORD: str=""
+    SMTP_STARTTLS: bool=False
+    MAIL_FROM: str="no-reply@minirag.local"
 
     class Config:
         env_file = ".env"

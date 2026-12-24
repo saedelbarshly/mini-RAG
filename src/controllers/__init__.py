@@ -3,3 +3,5 @@ from .ProjectController import ProjectController
 from .ProcessController import ProcessController
 from .NLPController import NLPController
 from .UserController import UserController
+from .EmailController import EmailController
+from .OTPController import OTPController

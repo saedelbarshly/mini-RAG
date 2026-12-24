@@ -1,7 +1,8 @@
 from fastapi import FastAPI, APIRouter, Depends, status, Request
 from fastapi.responses import JSONResponse
 from .schemes.nlp import PushRequest, SearchRequest
-from models.ProjectModel import ProjectModel
+from .dependencies import get_current_project, get_current_user
+from models.db_schemes import Project
 from models.ChunkModel import ChunkModel
 from controllers import NLPController
 from models import ResponseSignal
@@ -14,32 +15,17 @@ logger = logging.getLogger("uvicorn.error")
 
 nlp_router = APIRouter(
     prefix="/api/v1/nlp",
-    tags=["api_v1", "nlp"]
+    tags=["api_v1", "nlp"],
+    dependencies=[Depends(get_current_user)]
 )
 
 @nlp_router.post("/index/push/{project_id}")
-async def index_project(request: Request,project_id: int,push_request: PushRequest):
-    
-    project_model = await ProjectModel.create_instance(
-        db_client=request.app.state.db_client
-    )
+async def index_project(request: Request, project_id: int, push_request: PushRequest, project: Project = Depends(get_current_project)):
     
     chunk_model = await ChunkModel.create_instance(
         db_client=request.app.state.db_client
     )
     
-    project = await project_model.get_project(
-        project_id=project_id
-    )
-    
-    if not project:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.PROJECT_NOT_FOUND.value
-            }
-        )
-        
     nlp_controller = NLPController(
        vector_db_client=request.app.state.vector_db_client,
        generation_client=request.app.state.generation_client,
@@ -107,23 +93,7 @@ async def index_project(request: Request,project_id: int,push_request: PushReque
     
 
 @nlp_router.get("/index/info/{project_id}")
-async def index_info(request: Request,project_id: int):
-    
-    project_model = await ProjectModel.create_instance(
-        db_client=request.app.state.db_client
-    )
-    
-    project = await project_model.get_project(
-        project_id=project_id
-    )
-    
-    if not project:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.PROJECT_NOT_FOUND.value
-            }
-        )
+async def index_info(request: Request, project: Project = Depends(get_current_project)):
     
     nlp_controller = NLPController(
        vector_db_client=request.app.state.vector_db_client,
@@ -145,23 +115,7 @@ async def index_info(request: Request,project_id: int):
     
 
 @nlp_router.post("/index/search/{project_id}")
-async def search_index(request: Request, project_id: int, search_request: SearchRequest):
-    
-    project_model = await ProjectModel.create_instance(
-        db_client=request.app.state.db_client
-    )
-    
-    project = await project_model.get_project(
-        project_id=project_id
-    )
-    
-    if not project:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.PROJECT_NOT_FOUND.value
-            }
-        )
+async def search_index(request: Request, search_request: SearchRequest, project: Project = Depends(get_current_project)):
     
     nlp_controller = NLPController(
        vector_db_client=request.app.state.vector_db_client,
@@ -191,23 +145,7 @@ async def search_index(request: Request, project_id: int, search_request: Search
     
 
 @nlp_router.post("/index/answer/{project_id}")
-async def answer_rag(request: Request, project_id: int, search_request: SearchRequest):
-    
-    project_model = await ProjectModel.create_instance(
-        db_client=request.app.state.db_client
-    )
-    
-    project = await project_model.get_project(
-        project_id=project_id
-    )
-    
-    if not project:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.PROJECT_NOT_FOUND.value
-            }
-        )
+async def answer_rag(request: Request, search_request: SearchRequest, project: Project = Depends(get_current_project)):
     
     nlp_controller = NLPController(
        vector_db_client=request.app.state.vector_db_client,
