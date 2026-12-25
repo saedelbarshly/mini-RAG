@@ -48,6 +48,8 @@ class Setting(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str="HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int=60
+    # False only for local addresses, which use http.
+    COOKIE_SECURE: bool=True
 
     OTP_EXPIRE_MINUTES: int = Field(default=5, gt=0)
     OTP_LENGTH: int = Field(default=6, ge=4, le=10)

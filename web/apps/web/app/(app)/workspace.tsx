@@ -1,71 +1,59 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { Conversation, QuestionBox, type Exchange } from '@minirag/ask';
-import { AccountMenu, AccountRow } from '@minirag/auth';
-import { DropArea, FileList, FilesButton, PageViewer, type FileItem } from '@minirag/files';
-import { Brand, SplitWindow } from '@minirag/ui';
-import { firstPage, nextAnswer, nextQuestion, person } from '@/sample/content';
-import { SamplePage } from '@/sample/pages';
+import { useState } from 'react';
+import { Conversation, QuestionBox, useQuestions } from '@minirag/ask';
+import { AccountMenu, AccountRow, useSignOut } from '@minirag/auth';
+import {
+  AddFilesButton,
+  DropArea,
+  FileList,
+  FilesButton,
+  useFiles,
+  type StoredFiles,
+} from '@minirag/files';
+import { Brand, InlineMessage, SplitWindow } from '@minirag/ui';
 
-interface OpenPage {
-  fileId: string;
-  page: number;
-  passageId?: string;
-  /** The sentence that led here. */
-  claimId?: string;
+/** Loads the page from the start, so nothing of this user stays in memory. */
+const leave = () => window.location.replace('/sign-in');
+
+/** Shown until the first question. */
+function Welcome({ isReady, isPreparing }: { isReady: boolean; isPreparing: boolean }) {
+  const [title, text] = isReady
+    ? ['Ask your files anything', 'Answers come only from the files you added.']
+    : isPreparing
+      ? ['Getting your files ready', 'You can ask as soon as the first one is done.']
+      : ['No file is ready yet', 'The list of files says what went wrong.'];
+  return (
+    <div role="status" className="m-auto grid max-w-md gap-2 p-7 text-center">
+      <h1 className="font-display text-[26px] leading-tight font-[650] tracking-[-0.018em] text-balance md:text-[31px]">
+        {title}
+      </h1>
+      <p className="text-soft">{text}</p>
+    </div>
+  );
 }
 
 /** Puts the three features on one screen. They do not know about each other. */
-export function Workspace(props: {
-  files: FileItem[];
-  conversation: Exchange[];
-  start?: OpenPage;
-}) {
-  const { files, conversation, start } = props;
-  const router = useRouter();
-  const [exchanges, setExchanges] = useState(conversation);
-  const [open, setOpen] = useState(start);
-  const [isOpen, setIsOpen] = useState<boolean | 'beside'>(start ? 'beside' : false);
-  const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
+export function Workspace({ userName, stored }: { userName: string; stored: StoredFiles }) {
+  const { signOut, problem } = useSignOut(leave);
+  const { files, problems, add, retry } = useFiles(stored, leave);
+  const { exchanges, ask, retry: askAgain } = useQuestions(stored.project_id, leave);
+  const [askedTooEarly, setAskedTooEarly] = useState(false);
 
-  const show = (page: OpenPage) => {
-    setOpen(page);
-    setIsOpen(true);
+  const ready = files.filter(({ state }) => state === 'ready');
+  const isReady = ready.length > 0;
+
+  const onAsk = (question: string) => {
+    setAskedTooEarly(!isReady);
+    if (isReady) ask(question);
+    return isReady;
   };
 
-  useEffect(() => () => clearTimeout(waiting.current), []);
+  const messages = [...problems];
+  if (problem) messages.unshift(problem);
+  if (askedTooEarly && !isReady) messages.push('Wait until a file is ready, then ask again.');
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => event.key === 'Escape' && setIsOpen(false);
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const ask = (text: string) => {
-    const id = crypto.randomUUID();
-    setExchanges((all) => [...all, { id, question: text || nextQuestion }]);
-    waiting.current = setTimeout(() => {
-      const answer = nextAnswer.map((claim) => ({ ...claim, id: `${id}-${claim.id}` }));
-      setExchanges((all) => all.map((item) => (item.id === id ? { ...item, answer } : item)));
-      const [first] = answer;
-      if (first) {
-        setOpen({ ...first.source, claimId: first.id });
-        setIsOpen('beside');
-      }
-    }, 2000);
-  };
-
-  const file = files.find(({ id }) => id === open?.fileId);
-
-  const signOut = () => router.push('/sign-in');
-  const list = {
-    files,
-    openId: isOpen ? open?.fileId : undefined,
-    onOpen: (id: string) => show({ fileId: id, page: firstPage[id] ?? 1 }),
-    onAdd: () => router.push('/no-files'),
-  };
+  const list = { files, onAdd: add, onRetry: retry };
   const brand = <Brand name="mini-RAG" />;
 
   return (
@@ -76,7 +64,7 @@ export function Workspace(props: {
           {brand}
           <div className="ml-auto flex items-center gap-1">
             <FilesButton {...list} />
-            <AccountMenu name={person} onSignOut={signOut} />
+            <AccountMenu name={userName} onSignOut={signOut} />
           </div>
         </>
       }
@@ -85,37 +73,38 @@ export function Workspace(props: {
           {brand}
           <FileList {...list} />
           <div className="mt-auto pt-3">
-            <AccountRow name={person} onSignOut={signOut} />
+            <AccountRow name={userName} onSignOut={signOut} />
           </div>
         </>
       }
-      isPanelOpen={isOpen}
-      panel={
-        file &&
-        open && (
-          <PageViewer
-            file={file}
-            page={open.page}
-            onPage={(page) => show({ fileId: open.fileId, page })}
-            onClose={() => setIsOpen(false)}
-          >
-            <SamplePage fileId={open.fileId} page={open.page} citedId={open.passageId} />
-          </PageViewer>
-        )
-      }
     >
+      {messages.length > 0 && (
+        <div className="grid gap-2 px-5 pt-5">
+          {messages.map((message, index) => (
+            <InlineMessage key={index} tone="error">
+              {message}
+            </InlineMessage>
+          ))}
+        </div>
+      )}
       {files.length > 0 ? (
         <>
-          <Conversation
-            exchanges={exchanges}
-            activeClaimId={isOpen ? open?.claimId : undefined}
-            lookingThrough={files.filter(({ state }) => state === 'ready').map(({ hue }) => hue)}
-            onOpen={({ id, source }) => show({ ...source, claimId: id })}
-          />
-          <QuestionBox onAsk={ask} onAddFiles={list.onAdd} />
+          {exchanges.length > 0 ? (
+            <Conversation
+              exchanges={exchanges}
+              lookingThrough={ready.map(({ hue }) => hue)}
+              onRetry={askAgain}
+            />
+          ) : (
+            <Welcome
+              isReady={isReady}
+              isPreparing={files.some(({ state }) => state === 'reading')}
+            />
+          )}
+          <QuestionBox onAsk={onAsk} addFiles={<AddFilesButton onAdd={add} />} />
         </>
       ) : (
-        <DropArea onChoose={() => router.push('/')} />
+        <DropArea onAdd={add} />
       )}
     </SplitWindow>
   );

@@ -10,7 +10,7 @@
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": {},
     "e2e": { "dependsOn": ["build"], "cache": false, "passThroughEnv": ["CI"] },
-    "dev": { "cache": false, "persistent": true }
+    "dev": { "cache": false, "persistent": true, "passThroughEnv": ["API_URL"] }
   },
   "boundaries": {
     "tags": {

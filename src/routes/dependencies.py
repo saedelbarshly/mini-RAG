@@ -6,12 +6,14 @@ from fastapi.security import OAuth2PasswordBearer
 
 from controllers import UserController
 from helpers.config import get_settings
+from helpers.session_cookie import SESSION_COOKIE
 from models import ResponseSignal
 from models.ProjectModel import ProjectModel
 from models.UserModel import UserModel
 from models.db_schemes import Project, User
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/user/login")
+# auto_error is off because the website sends a cookie instead of the header.
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/user/login", auto_error=False)
 
 
 def get_user_controller() -> UserController:
@@ -25,9 +27,11 @@ def get_user_controller() -> UserController:
 
 async def get_current_user(
     request: Request,
-    token: Annotated[str, Depends(oauth2_scheme)],
+    bearer_token: Annotated[str | None, Depends(oauth2_scheme)],
 ) -> User:
-    """Resolve the bearer token to a User, or raise 401.
+    """Resolve the bearer token or the session cookie to a User, or raise 401.
+
+    A bearer token is used first, so a script that sends a bad one gets 401.
 
     Add `Depends(get_current_user)` to any route that needs authentication.
     """
@@ -36,6 +40,9 @@ async def get_current_user(
         detail="Could not validate credentials.",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    token = bearer_token if bearer_token is not None else request.cookies.get(SESSION_COOKIE)
+    if token is None:
+        raise credentials_exception
     verified = get_user_controller().verify_access_token(token)
     if verified is None:
         raise credentials_exception

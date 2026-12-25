@@ -2,6 +2,8 @@
 
 Uses a real Postgres, in a separate database called minirag_test. The host, user
 and password come from src/.env, or from environment variables if they are set.
+Every test empties the tables, so two runs at the same time need different
+databases: set TEST_DATABASE for each one.
 The LLM and vector database are replaced by small fakes, and no email leaves the process.
 """
 import os
@@ -9,6 +11,8 @@ import re
 import smtplib
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+
+TEST_DATABASE = os.environ.get("TEST_DATABASE", "minirag_test")
 
 # Set before the app is imported, so a developer's own .env cannot change the results.
 os.environ.update({
@@ -26,10 +30,12 @@ os.environ.update({
     "VECTOR_DB_BACKEND": "QDRANT",
     "VECTOR_DB_NAME": "test",
     "VECTOR_DB_PGVECTOR_INDEX_THRESHOLD": "100",
-    "POSTGRES_MAIN_DATABASE": "minirag_test",
+    "POSTGRES_MAIN_DATABASE": TEST_DATABASE,
     "SECRET_KEY": "0" * 64,
     "ALGORITHM": "HS256",
     "ACCESS_TOKEN_EXPIRE_MINUTES": "60",
+    # The test client uses http, so it never sends the session cookie by itself.
+    "COOKIE_SECURE": "true",
     "OTP_EXPIRE_MINUTES": "5",
     "OTP_LENGTH": "6",
     "OTP_MAX_ATTEMPTS": "5",
@@ -75,13 +81,14 @@ def engine():
     admin = create_engine(database_url("postgres"), isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
         exists = connection.scalar(
-            text("SELECT 1 FROM pg_database WHERE datname = 'minirag_test'")
+            text("SELECT 1 FROM pg_database WHERE datname = :name"),
+            {"name": TEST_DATABASE},
         )
         if not exists:
-            connection.execute(text("CREATE DATABASE minirag_test"))
+            connection.execute(text(f'CREATE DATABASE "{TEST_DATABASE}"'))
     admin.dispose()
 
-    engine = create_engine(database_url("minirag_test"))
+    engine = create_engine(database_url(TEST_DATABASE))
     tables = [model.__table__ for model in (User, UserCode, Project, Asset, DataChunk)]
     User.metadata.drop_all(engine, tables=tables)
     User.metadata.create_all(engine, tables=tables)

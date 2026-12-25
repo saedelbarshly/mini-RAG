@@ -1,16 +1,21 @@
 from typing import Annotated
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import IntegrityError
 from controllers import OTPController, UserController
+from helpers.session_cookie import clear_session_cookie, set_session_cookie
 from models import CodePurpose
 from models.UserCodeModel import UserCodeModel
 from models.UserModel import UserModel
 from models.db_schemes import User
 from .schemes.user import (
     EmailRequest,
+    MessageResponse,
     RegisterRequest,
+    RegisterResponse,
     ResetPasswordRequest,
+    TokenResponse,
+    UserResponse,
     VerifyEmailRequest,
 )
 from .dependencies import get_current_user, get_user_controller
@@ -32,10 +37,12 @@ def user_response(user: User) -> dict:
     }
 
 
-def token_response(user: User, user_controller: UserController) -> dict:
+def sign_in(response: Response, user: User, user_controller: UserController) -> dict:
+    """Set the cookie for the website, and return the token for scripts."""
     token = user_controller.create_access_token(
         data={"sub": str(user.user_uuid), "ver": user.token_version}
     )
+    set_session_cookie(response, token)
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -56,7 +63,7 @@ async def get_otp_controller(request: Request) -> OTPController:
     return OTPController(user_code_model=user_code_model)
 
 
-@user_router.post("/register", status_code=status.HTTP_201_CREATED)
+@user_router.post("/register", status_code=status.HTTP_201_CREATED, response_model=RegisterResponse)
 async def register_user(
     request: Request,
     register_request: RegisterRequest,
@@ -104,9 +111,10 @@ async def register_user(
     }
 
 
-@user_router.post("/verify-email")
+@user_router.post("/verify-email", response_model=TokenResponse)
 async def verify_email(
     request: Request,
+    response: Response,
     verify_request: VerifyEmailRequest,
     user_controller: Annotated[UserController, Depends(get_user_controller)],
     otp_controller: Annotated[OTPController, Depends(get_otp_controller)],
@@ -125,10 +133,10 @@ async def verify_email(
     if user is None:
         raise invalid_code_exception()
 
-    return token_response(user, user_controller)
+    return sign_in(response, user, user_controller)
 
 
-@user_router.post("/resend-code")
+@user_router.post("/resend-code", response_model=MessageResponse)
 async def resend_code(
     request: Request,
     email_request: EmailRequest,
@@ -144,9 +152,10 @@ async def resend_code(
     return {"message": "If this account needs verification, a code has been sent."}
 
 
-@user_router.post("/login")
+@user_router.post("/login", response_model=TokenResponse)
 async def user_login(
     request: Request,
+    response: Response,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     user_controller: Annotated[UserController, Depends(get_user_controller)],
 ):
@@ -174,22 +183,24 @@ async def user_login(
             detail="Verify your email before signing in.",
         )
 
-    return token_response(user, user_controller)
+    return sign_in(response, user, user_controller)
 
 
-@user_router.post("/logout")
+@user_router.post("/logout", response_model=MessageResponse)
 async def user_logout(
     request: Request,
+    response: Response,
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     # Signs the user out on all their devices.
     user_model = await UserModel.create_instance(db_client=request.app.state.db_client)
     await user_model.revoke_tokens(current_user.id)
+    clear_session_cookie(response)
 
     return {"message": "Signed out."}
 
 
-@user_router.post("/forgot-password")
+@user_router.post("/forgot-password", response_model=MessageResponse)
 async def forgot_password(
     request: Request,
     email_request: EmailRequest,
@@ -205,7 +216,7 @@ async def forgot_password(
     return {"message": "If an account exists for this email, a code has been sent."}
 
 
-@user_router.post("/reset-password")
+@user_router.post("/reset-password", response_model=MessageResponse)
 async def reset_password(
     request: Request,
     reset_request: ResetPasswordRequest,
@@ -232,7 +243,7 @@ async def reset_password(
     return {"message": "Password changed. Sign in with the new password."}
 
 
-@user_router.get("/profile")
+@user_router.get("/profile", response_model=UserResponse)
 async def get_user_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
