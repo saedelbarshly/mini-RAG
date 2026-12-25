@@ -2,6 +2,7 @@ from .BaseController import BaseController
 from models.db_schemes import Project, DataChunk
 from typing import List
 from stores.llm.LLMEnums import DocumentTypeEnum
+from starlette.concurrency import run_in_threadpool
 import json
 class NLPController(BaseController):
     def __init__(self, vector_db_client, generation_client, embedding_client, template_parser):
@@ -39,8 +40,10 @@ class NLPController(BaseController):
         texts = [ c.chunk_text for c in chunks]
         metadata = [ c.chunk_metadata for c in chunks]
 
-        # embed the whole page in one call instead of one call per chunk
-        vectors = self.embedding_client.embed_text(
+        # embed the whole page in one call instead of one call per chunk,
+        # in a thread, so other requests are answered while a long file is indexed
+        vectors = await run_in_threadpool(
+            self.embedding_client.embed_text,
             text=texts,
             document_type=DocumentTypeEnum.DOCUMENT.value
         )
