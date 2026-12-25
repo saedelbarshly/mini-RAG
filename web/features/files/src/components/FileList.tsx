@@ -47,10 +47,7 @@ export function FileList({ files, onAdd, onRetry }: FileListProps) {
         {files.map((file) => (
           <li key={file.id} className="relative">
             {file.canRetry ? (
-              <Button
-                onPress={() => onRetry(file.id)}
-                className={cx(row, 'data-hovered:bg-hover')}
-              >
+              <Button onPress={() => onRetry(file.id)} className={cx(row, 'data-hovered:bg-hover')}>
                 <Row file={file} />
               </Button>
             ) : (
