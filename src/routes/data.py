@@ -4,11 +4,12 @@ import os
 from helpers.config import get_settings, Setting
 from controllers import DataController, ProjectController, ProcessController, NLPController
 import aiofiles
-from models import ResponseSignal,AssetType
+from models import AssetStatus, AssetType, ResponseSignal
+from starlette.concurrency import run_in_threadpool
 import logging
 
 from models.db_schemes import DataChunk, Asset, Project, User
-from .schemes.data import ProcessRequest
+from .schemes.data import FileResponse, FilesResponse, ProcessRequest
 from .dependencies import get_current_project, get_current_user, project_not_found_exception
 from models.ProjectModel import ProjectModel
 from models.ChunkModel import ChunkModel
@@ -23,6 +24,41 @@ data_router = APIRouter(
     tags=["api_v1", "data"],
     dependencies=[Depends(get_current_user)]
 )
+
+@data_router.get("/files")
+async def list_files(request: Request, current_user: User = Depends(get_current_user)) -> FilesResponse:
+    """The user's project and its files, oldest first. Creates the project the first time."""
+
+    project_model = await ProjectModel.create_instance(
+        db_client=request.app.state.db_client
+    )
+    asset_model = await AssetModel.creat_instance(
+        db_client=request.app.state.db_client
+    )
+
+    project = await project_model.get_or_create_own_project(owner_id=current_user.id)
+    assets = await asset_model.get_all_project_assets(
+        asset_project_id=project.id,
+        asset_type=AssetType.FILE.value
+    )
+
+    return FilesResponse(
+        project_id=project.id,
+        files=[describe_file(asset) for asset in assets]
+    )
+
+
+def describe_file(asset: Asset) -> FileResponse:
+    config = asset.asset_config or {}
+    return FileResponse(
+        id=str(asset.id),
+        # Files uploaded before the name was kept: the stored name without its random start.
+        name=config.get("name") or asset.asset_name.split("_", 1)[-1],
+        size=asset.asset_size,
+        status=config.get("status", AssetStatus.UPLOADED.value),
+        error=config.get("error")
+    )
+
 
 @data_router.post("/upload/{project_id}")
 async def uploadData(request: Request, project_id: int, file: UploadFile, app_setting: Setting = Depends(get_settings), current_user: User = Depends(get_current_user)):
@@ -83,7 +119,8 @@ async def uploadData(request: Request, project_id: int, file: UploadFile, app_se
         asset_project_id=project.id,
         asset_type=AssetType.FILE.value,
         asset_name=file_id,
-        asset_size=os.path.getsize(file_path)
+        asset_size=os.path.getsize(file_path),
+        asset_config={"name": file.filename, "status": AssetStatus.UPLOADED.value}
     )
     
     asset_record = await asset_model.create_asset(asset=asset_resource)
@@ -120,9 +157,9 @@ async def process_project(request: Request, project_id: int, process_request: Pr
 
     project_file_ids = {}
     if process_request.file_id:
-        asset_record = await asset_model.get_asset_record(
+        asset_record = await asset_model.get_project_file(
             asset_project_id=project.id,
-            asset_name=process_request.file_id
+            file_id=process_request.file_id
         )
         if asset_record is None:
             return JSONResponse(
@@ -159,9 +196,9 @@ async def process_project(request: Request, project_id: int, process_request: Pr
 
     no_of_chunks = 0
     no_of_files = 0
-    
-    
-    
+    problem = None
+
+
     if do_reset == 1:
         collection_name = nlp_controller.create_collection_name(project_id=project_id)
         _ = await request.app.state.vector_db_client.delete_collection(collection_name=collection_name)
@@ -170,30 +207,47 @@ async def process_project(request: Request, project_id: int, process_request: Pr
             project_id=project.id
         )
         logger.info(f"Deleted {deleted_count} chunks for project {project_id} before processing.")
-    
-    for asset_id, file_id in project_file_ids.items():
-        
-        file_content = process_controller.get_file_content(file_id=file_id)
 
-        if file_content is None:
-            logger.info(f"Error While processing file: {file_id}")
+        # The reset is for the whole project, so its other files have to be processed again too.
+        all_files = await asset_model.get_all_project_assets(
+            asset_project_id=project.id,
+            asset_type=AssetType.FILE.value
+        )
+        await asset_model.update_config(
+            asset_ids=[record.id for record in all_files],
+            status=AssetStatus.UPLOADED.value,
+            error=None
+        )
+
+    for asset_id, file_id in project_file_ids.items():
+
+        # Already processed. Doing it again would add the same text twice.
+        existing_chunks = await chunk_model.get_total_chunk_count(
+            project_id=project.id,
+            asset_id=asset_id
+        )
+        if existing_chunks > 0:
+            no_of_chunks += existing_chunks
+            no_of_files += 1
             continue
 
-
-        file_chunks = process_controller.process_file_content(
-            file_content=file_content,
+        file_chunks, problem_with_file = await run_in_threadpool(
+            process_controller.read_chunks,
+            file_id=file_id,
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap
         )
-        
-        if file_chunks is None or len(file_chunks) == 0:
-            return JSONResponse(
-                status_code = status.HTTP_400_BAD_REQUEST,
-                content = {
-                    "signal": ResponseSignal.PROCESSING_FAILED.value
-                }
+
+        # One bad file does not stop the others.
+        if problem_with_file:
+            problem = problem_with_file
+            logger.info(f"Could not process file {file_id}: {problem.value}")
+            await asset_model.update_config(
+                asset_ids=[asset_id],
+                status=AssetStatus.FAILED.value,
+                error=problem.value
             )
-            
+            continue
 
         file_chunks_records = [
             DataChunk(
@@ -210,7 +264,20 @@ async def process_project(request: Request, project_id: int, process_request: Pr
             chunks=file_chunks_records
         )
         no_of_files += 1
-         
+        await asset_model.update_config(
+            asset_ids=[asset_id],
+            status=AssetStatus.READ.value,
+            error=None
+        )
+
+    if no_of_files == 0 and problem:
+        return JSONResponse(
+            status_code = status.HTTP_400_BAD_REQUEST,
+            content = {
+                "signal": problem.value
+            }
+        )
+
     return JSONResponse(
         content = {
             "signal": ResponseSignal.PROCESSING_SUCCESS.value,

@@ -21,13 +21,17 @@ function HeadButton(props: { icon: IconName; label: string; onPress: () => void;
 export interface PageViewerProps {
   file: FileItem;
   page: number;
+  pages: number;
   onPage: (page: number) => void;
   onClose: () => void;
   children: ReactNode;
 }
 
-/** The panel takes the colour of the file lying on it. */
-export function PageViewer({ file, page, onPage, onClose, children }: PageViewerProps) {
+/**
+ * The panel takes the colour of the file lying on it. Not used yet: the API has
+ * to serve the original file first, and say which page an answer came from.
+ */
+export function PageViewer({ file, page, pages, onPage, onClose, children }: PageViewerProps) {
   return (
     <section
       aria-label={`${file.name}, page ${page}`}
@@ -47,12 +51,12 @@ export function PageViewer({ file, page, onPage, onClose, children }: PageViewer
           onPress={() => onPage(page - 1)}
         />
         <span className="text-sm tabular-nums">
-          {page} of {file.pages}
+          {page} of {pages}
         </span>
         <HeadButton
           icon="next"
           label="Next page"
-          off={page >= file.pages}
+          off={page >= pages}
           onPress={() => onPage(page + 1)}
         />
         <HeadButton icon="close" label="Close page" onPress={onClose} />

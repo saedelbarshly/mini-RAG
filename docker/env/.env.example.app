@@ -51,6 +51,8 @@ POSTGRES_MAIN_DATABASE=minirag
 SECRET_KEY=
 ALGORITHM="HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES=60
+# The session cookie. false for http, as on your own machine. true on a real server
+COOKIE_SECURE=false
 
 # Codes sent by email to verify an account or reset a password
 OTP_EXPIRE_MINUTES=5

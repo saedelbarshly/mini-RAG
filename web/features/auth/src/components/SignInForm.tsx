@@ -1,32 +1,73 @@
 'use client';
 
-import type { FormEvent } from 'react';
-import { Button, TextField, TextLink } from '@minirag/ui';
+import { ApiError } from '@minirag/api-client';
+import { InlineMessage, TextField, TextLink } from '@minirag/ui';
+import { resendCode, signIn } from '../api/account';
+import { rememberEmail } from '../model/pendingEmail';
+import { useAuthForm } from '../model/useAuthForm';
+import { validateSignIn, type SignInValues } from '../model/validation';
+import { AuthForm } from './AuthForm';
 
-export interface AuthFormProps {
-  /** The design only: nothing is checked or sent yet. */
-  onSubmit: () => void;
+export interface SignInFormProps {
+  onSignedIn: () => void;
+  /** The password is right, but the email is not verified yet. */
+  onNeedsCode: () => void;
+  /** Shown above the fields, for example after changing the password. */
+  notice?: string;
 }
 
-export function SignInForm({ onSubmit }: AuthFormProps) {
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onSubmit();
-  };
+export function SignInForm({ onSignedIn, onNeedsCode, notice }: SignInFormProps) {
+  const form = useAuthForm<SignInValues>({
+    validate: validateSignIn,
+    send: async (values) => {
+      try {
+        await signIn(values);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 403)) throw error;
+        rememberEmail(values.email);
+        // Signing in sends no code, and the first one has probably expired. If this
+        // fails, the next screen has a button for it.
+        await resendCode({ email: values.email }).catch(() => {});
+        return onNeedsCode();
+      }
+      onSignedIn();
+    },
+    explain: ({ status }) =>
+      status === 401 ? { message: 'Email or password is incorrect' } : undefined,
+  });
 
   return (
-    <form method="post" noValidate onSubmit={submit} className="grid gap-[18px]">
-      <h2 className="mb-2 font-display text-[27px] leading-tight font-[640] tracking-[-0.018em]">
-        Welcome back
-      </h2>
-      <TextField name="email" label="Email" type="email" autoComplete="email" />
-      <TextField name="password" label="Password" type="password" autoComplete="current-password" />
-      <Button type="submit" wide>
-        Sign in
-      </Button>
-      <p className="text-soft">
-        New here? <TextLink href="/create-account">Create an account</TextLink>
-      </p>
-    </form>
+    <AuthForm
+      heading="Welcome back"
+      intro={notice && <InlineMessage>{notice}</InlineMessage>}
+      action="Sign in"
+      pendingAction="Signing in"
+      form={form}
+      footer={
+        <div className="grid gap-1.5 text-soft">
+          <p>
+            <TextLink href="/forgot-password">Forgot your password?</TextLink>
+          </p>
+          <p>
+            New here? <TextLink href="/create-account">Create an account</TextLink>
+          </p>
+        </div>
+      }
+    >
+      <TextField
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="email"
+        error={form.errors.email}
+      />
+      <TextField
+        name="password"
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        error={form.errors.password}
+      />
+    </AuthForm>
   );
 }

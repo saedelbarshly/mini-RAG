@@ -16,6 +16,14 @@ class ChunkModel(BaseDataModel):
         return instance
 
 
+    @staticmethod
+    def _belongs_to(project_id: int, asset_id: int | None) -> list:
+        conditions = [DataChunk.chunk_project_id == project_id]
+        if asset_id is not None:
+            conditions.append(DataChunk.chunk_asset_id == asset_id)
+        return conditions
+
+
     async def create_chunk(self, chunk: DataChunk) -> DataChunk:
         async with self.db_client() as session:
             async with session.begin():
@@ -52,21 +60,22 @@ class ChunkModel(BaseDataModel):
 
         return result.rowcount
 
-    async def get_project_chunk(self, project_id: int, page_no: int=1, page_size: int=50) -> list[DataChunk]:
+    async def get_project_chunk(self, project_id: int, page_no: int=1, page_size: int=50, asset_id: int | None=None) -> list[DataChunk]:
+        """One page of the project's chunks, or of one file's if asset_id is given."""
         async with self.db_client() as session:
             query = select(DataChunk).where(
-                DataChunk.chunk_project_id == project_id
+                *self._belongs_to(project_id, asset_id)
             ).order_by(DataChunk.id).offset(
                 (page_no-1) * page_size
             ).limit(page_size)
 
             result = await session.execute(query)
             return result.scalars().all()
-        
-        
-    async def get_total_chunk_count(self, project_id: int):
+
+
+    async def get_total_chunk_count(self, project_id: int, asset_id: int | None=None):
         async with self.db_client() as session:
-            count_sql = select(func.count(DataChunk.id)).where(DataChunk.chunk_project_id == project_id)
+            count_sql = select(func.count(DataChunk.id)).where(*self._belongs_to(project_id, asset_id))
             records_count = await session.execute(count_sql)
 
             return records_count.scalar()

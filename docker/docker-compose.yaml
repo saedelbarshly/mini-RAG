@@ -25,6 +25,9 @@ services:
       context: ../web
       dockerfile: ../docker/web/Dockerfile
     container_name: web
+    environment:
+      # Pages rendered on the server call the API directly, not through nginx.
+      API_URL: http://fastapi:8000
     networks:
       - backend
     restart: always
