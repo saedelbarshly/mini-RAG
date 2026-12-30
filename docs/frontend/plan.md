@@ -92,6 +92,9 @@ To place a component, ask: **would another product use it unchanged?** If yes, i
 |---|---|
 | `/sign-in` | Sign in |
 | `/create-account` | Create account |
+| `/verify-email` | Enter the code from the email |
+| `/forgot-password` | Ask for a code to set a new password |
+| `/reset-password` | Enter the code and the new password |
 | `/` | Files, questions and answers |
 
 Route files stay thin: load data, then render components from features.
@@ -111,8 +114,8 @@ browser -> nginx -> /api/*   -> fastapi:8000
 
 ### Session
 
-1. Sign in or create account: FastAPI sets the cookie (`HttpOnly`, `Secure` in production, `SameSite=Lax`).
-2. A server-side `getCurrentUser()` calls `/user/profile`. Without a valid session it redirects to `/sign-in`.
+1. Create account emails a code and starts no session. `login`, or `verify-email` with the right code, sets the cookie (`HttpOnly`, `SameSite=Lax`, and `Secure` unless `COOKIE_SECURE` is `false`).
+2. A server-side `getCurrentUser()` calls `/user/profile`. Pages that need a user call `requireUser()`, which sends visitors without a valid session to `/sign-in`.
 3. FastAPI checks the user and project ownership on every request. The redirect is only for convenience.
 4. When a session expires, the next request returns 401 and the user goes to `/sign-in`, then back. A question they were typing is kept.
 
@@ -209,6 +212,8 @@ Only three things move, and each one explains something: a line scans a file whi
 | Page | Passage not found on the page | The page still opens, with the passage quoted above it |
 | Page | Plain text file | The text itself, with the passage highlighted. No page numbers |
 | Sign in | Wrong details | "Email or password is incorrect". The email is kept |
+| Sign in | Email not verified | A new code is sent, and the screen to enter it opens |
+| Email code | Wrong or old code | "This code is wrong or has expired", and "Send another code" once a minute |
 
 ## What the backend needs
 
@@ -216,12 +221,12 @@ The current API cannot support these screens yet. I found these by reading the c
 
 ### Must fix
 
-1. **Files and questions are open to anyone.** No route in `routes/data.py` or `routes/nlp.py` checks the user, and projects have no owner. Anyone who can reach the API can query any project by number.
-2. **Processing one uploaded file fails.** Upload returns the numeric asset id as `file_id` (`routes/data.py:88`), but processing looks that value up as an asset name (`routes/data.py:135`).
-3. **Processing twice duplicates content.** Without a `file_id`, every file in the project is processed again and its chunks are added again, unless `do_reset` clears everything first.
-4. **nginx rejects files over 1 MB.** `docker/nginx/default.conf` does not set `client_max_body_size`, and 1 MB is the nginx default. The app allows 50 MB.
+1. **Files and questions are open to anyone.** Fixed: every route needs a user, and `get_current_project` checks the owner. Before, no route in `routes/data.py` or `routes/nlp.py` checked the user, and projects had no owner.
+2. **Processing one uploaded file fails.** Fixed: `file_id` can be the id that upload returns, and one file can be indexed without the others. Before, processing only knew the stored name.
+3. **Processing twice duplicates content.** Fixed: a file that has chunks is skipped, unless `do_reset` clears everything first.
+4. **nginx rejects files over 1 MB.** Fixed: `client_max_body_size` is 52 MB. The app allows 50 MB.
 5. **Answers have no sources.** The response contains the full prompt but not the passages. Page numbers are lost earlier, because pages are joined and saved with empty metadata (`controllers/ProcessController.py:81` and `:92`).
-6. **One slow request blocks others.** Calls to the embedding and answer models are synchronous inside async routes (`controllers/NLPController.py:43`, `:75`, `:139`), so that worker serves nobody else until they return.
+6. **One slow request blocks others.** Fixed for reading and indexing files. The calls to the models for a question are still synchronous inside async routes in `controllers/NLPController.py`, so that worker serves nobody else until they return.
 7. **"Nothing found" looks like a failure.** Both return a 400 with the same signal.
 8. **New projects can clash.** Uploading to an unknown project id creates it with that exact id (`models/ProjectModel.py:53`) without advancing the Postgres sequence, so a later automatic id can collide.
 
@@ -231,9 +236,9 @@ All need a signed-in user who owns the project, and all declare response models.
 
 | Endpoint | Status | Notes |
 |---|---|---|
-| `POST /user/register`, `POST /user/login` | change | Also set the cookie |
-| `POST /user/logout` | new | Clears the cookie |
-| `GET /user/profile` | change | Accepts the cookie as well as the bearer header |
+| `POST /user/login`, `POST /user/verify-email` | done | Also set the cookie |
+| `POST /user/logout` | done | Clears the cookie, and signs out on every device |
+| `GET /user/profile` | done | Accepts the cookie as well as the bearer header |
 | `GET /projects` | new | The user's projects. The first is created with the account |
 | `GET /projects/{id}/files` | new | Name, size, pages, pages read so far, status, error |
 | `GET /projects/{id}/files/{file_id}/content` | new | The original file, for the page viewer |
@@ -276,7 +281,6 @@ Every part is tested with Vitest for logic, and Playwright with axe for the main
 
 ### Left out for now
 
-- **Email verification and password reset.** The `users` table has code columns, but nothing sends email. This needs an email provider.
 - **Several projects per user.** The API allows it; the screens show one.
 - **Saved history.** Questions last for the browser tab and are not stored on the server.
 - **Follow-up questions.** Each question stands alone, because the backend does not pass earlier ones to the model.

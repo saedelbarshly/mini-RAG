@@ -1,5 +1,5 @@
 from .BaseDataModel import BaseDataModel
-from .db_schemes import Project
+from .db_schemes import Project, User
 from .enums.DataBaseEnum import DataBaseEnum
 from sqlalchemy.future import select
 from sqlalchemy import func
@@ -74,6 +74,42 @@ class ProjectModel(BaseDataModel):
                 await session.execute(query)
 
         return await self.get_project(project_id=project_id, owner_id=owner_id)
+
+
+    async def get_or_create_own_project(self, owner_id: int) -> Project:
+        """
+        Retrieve the user's oldest project, creating one the first time.
+
+        The website uses it, so it never has to choose a project id.
+
+        Args:
+            owner_id (int): The ID of the user who owns it, or will own it.
+
+        Returns:
+            Project: The project.
+        """
+        oldest = select(Project).where(
+            Project.owner_id == owner_id
+        ).order_by(Project.created_at, Project.id).limit(1)
+
+        create = insert(Project).values(
+            owner_id=owner_id
+        ).on_conflict_do_nothing(index_elements=[Project.id]).returning(Project)
+
+        async with self.db_client() as session:
+            async with session.begin():
+                project = (await session.execute(oldest)).scalar_one_or_none()
+
+                if project is None:
+                    # Wait for another request of this user that may be creating it right now.
+                    await session.execute(select(User.id).where(User.id == owner_id).with_for_update())
+                    project = (await session.execute(oldest)).scalar_one_or_none()
+
+                # Upload can create a project with any id, so the next one may be taken. Try the one after.
+                while project is None:
+                    project = (await session.execute(create)).scalar_one_or_none()
+
+        return project
 
 
 

@@ -17,7 +17,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node e2e/serve.mjs',
-    url: app,
-    env: { PORT: '3101', HOSTNAME: '127.0.0.1', SHOW_DESIGN_PAGE: 'true' },
+    url: `${app}/sign-in`,
+    env: { PORT: '3101', SHOW_DESIGN_PAGE: 'true' },
   },
 });

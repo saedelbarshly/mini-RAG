@@ -1,8 +1,8 @@
-import { conversation, files } from '@/sample/content';
+import { requireUser } from '@minirag/auth/server';
+import { getStoredFiles } from '@minirag/files/server';
 import { Workspace } from './workspace';
 
-const start = { fileId: 'lease', page: 6, passageId: 'repairs', claimId: 'repairs' };
-
-export default function HomePage() {
-  return <Workspace files={files} conversation={conversation} start={start} />;
+export default async function HomePage() {
+  const { name } = await requireUser('/');
+  return <Workspace userName={name} stored={await getStoredFiles()} />;
 }

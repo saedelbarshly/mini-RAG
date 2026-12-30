@@ -1,3 +1,4 @@
 export { Conversation, type ConversationProps } from './components/Conversation';
 export { QuestionBox, type QuestionBoxProps } from './components/QuestionBox';
-export type { Claim, Exchange, Source } from './types';
+export { useQuestions } from './model/useQuestions';
+export type { Citation, Claim, Exchange, Source } from './types';

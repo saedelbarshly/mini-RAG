@@ -1,11 +1,14 @@
 from .BaseController import BaseController
 from .ProjectController import ProjectController
+import logging
 import os
 from langchain_community.document_loaders import TextLoader
 from langchain_community.document_loaders import PyMuPDFLoader
-from models import ProcessEnum
+from models import ProcessEnum, ResponseSignal
 from typing import List
 from dataclasses import dataclass
+
+logger = logging.getLogger("uvicorn.error")
 
 @dataclass
 class Document:
@@ -41,7 +44,8 @@ class ProcessController(BaseController):
             return None
 
         if file_ext == ProcessEnum.TXT.value:
-            return TextLoader(file_path, encoding="utf-8")
+            # "-sig" also accepts the mark that Notepad can put at the start of a UTF-8 file
+            return TextLoader(file_path, encoding="utf-8-sig")
         
         if file_ext == ProcessEnum.PDF.value:
             return PyMuPDFLoader(file_path)   
@@ -54,8 +58,38 @@ class ProcessController(BaseController):
             return loader.load()
 
         return None
-    
-    
+
+
+    def read_chunks(self, file_id: str, chunk_size: int=100, chunk_overlap: int=20) -> tuple[List[Document], ResponseSignal | None]:
+        """
+        Read a file and split it into chunks.
+
+        Returns the chunks, or no chunks and the reason. Slow for a long file, so
+        call it from a thread.
+        """
+        try:
+            file_content = self.get_file_content(file_id=file_id)
+        except Exception as error:
+            # TextLoader hides the decoding error inside another one.
+            if isinstance(error.__cause__, UnicodeDecodeError):
+                return [], ResponseSignal.FILE_NOT_UTF8
+            logger.exception(f"Could not read file: {file_id}")
+            return [], ResponseSignal.PROCESSING_FAILED
+
+        if file_content is None:
+            return [], ResponseSignal.FILE_NOT_FOUND
+
+        chunks = self.process_file_content(
+            file_content=file_content,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap
+        )
+        if not chunks:
+            return [], ResponseSignal.FILE_HAS_NO_TEXT
+
+        return chunks, None
+
+
     def process_file_content(self, file_content: list, chunk_size: int=100, chunk_overlap: int=20):
         
         file_content_texts = [
@@ -78,7 +112,8 @@ class ProcessController(BaseController):
         return chunks
     
     def process_simpler_splitter(self, texts: List[str], metadata: list[dict], chunk_size: int, splitter_tag: str="\n"):
-        full_text = " ".join(texts)
+        # Some PDFs contain a zero character, which Postgres can not store.
+        full_text = " ".join(texts).replace("\x00", "")
         lines = [doc.strip() for doc in full_text.split(splitter_tag) if len(doc.strip()) > 1]
         
         chunks = []
@@ -95,7 +130,8 @@ class ProcessController(BaseController):
                 current_chunk = ""
                 
         
-        if len(current_chunk) >= 0:
+        # what is left after the last full chunk, if anything
+        if current_chunk:
             chunks.append(Document(
                 page_content=current_chunk.strip(),
                 metadata={}

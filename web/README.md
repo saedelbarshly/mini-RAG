@@ -11,15 +11,19 @@ pnpm install
 pnpm dev
 ```
 
-The screens show sample content from `apps/web/sample`. Nothing is connected yet.
+The API has to be running too, on http://localhost:8000. [Docker](../docker/README.md) starts it, with Mailpit for the email codes. Set `API_URL` to use another address.
 
-| Address                              | Shows                                    |
-| ------------------------------------ | ---------------------------------------- |
-| http://localhost:3001                | Files, questions and the source page     |
-| http://localhost:3001/no-files       | The first visit                          |
-| http://localhost:3001/sign-in        | Sign in                                  |
-| http://localhost:3001/create-account | Create account                           |
-| http://localhost:3001/design         | Every shared component in light and dark |
+Accounts, files, questions and answers are real. Files and questions also need a key for the language model, in the API's settings. Without one, a file is uploaded but never becomes ready.
+
+| Address                               | Shows                                    |
+| ------------------------------------- | ---------------------------------------- |
+| http://localhost:3001                 | Files and questions                      |
+| http://localhost:3001/sign-in         | Sign in                                  |
+| http://localhost:3001/create-account  | Create account                           |
+| http://localhost:3001/verify-email    | Enter the code from the email            |
+| http://localhost:3001/forgot-password | Ask for a code to set a new password     |
+| http://localhost:3001/reset-password  | Enter the code and the new password      |
+| http://localhost:3001/design          | Every shared component in light and dark |
 
 ## Commands
 
@@ -29,6 +33,17 @@ The screens show sample content from `apps/web/sample`. Nothing is connected yet
 | `pnpm boundaries`                          | Check that features do not import each other                                                                |
 | `pnpm e2e`                                 | Build the app and test it in a browser. Once: `pnpm --filter @minirag/web exec playwright install chromium` |
 | `pnpm format`                              | Format the code                                                                                             |
+
+## After changing the API
+
+The types of what the API receives and returns are generated. With the API running:
+
+```bash
+pnpm --filter @minirag/api-client generate
+pnpm typecheck
+```
+
+The browser tests use a small stand-in for the API, `apps/web/e2e/api.ts`, so they need no backend. Update it when an endpoint that the website uses changes.
 
 ## Add a feature
 

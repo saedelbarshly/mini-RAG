@@ -1,15 +1,44 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { CreateAccountForm, SignInForm } from '@minirag/auth';
+import {
+  CreateAccountForm,
+  ForgotPasswordForm,
+  ResetPasswordForm,
+  SignInForm,
+  VerifyEmailForm,
+} from '@minirag/auth';
 
-/** The design only: the buttons go to the next screen without checking or sending anything. */
-export function SignIn() {
+/** Where each form goes next. */
+
+/** Loads the page from the start, so nothing from the previous user stays in memory. */
+const enter = (path: string) => window.location.replace(path);
+
+export function SignIn({ returnTo, notice }: { returnTo: string; notice?: string }) {
   const router = useRouter();
-  return <SignInForm onSubmit={() => router.push('/')} />;
+  return (
+    <SignInForm
+      notice={notice}
+      onSignedIn={() => enter(returnTo)}
+      onNeedsCode={() => router.push('/verify-email')}
+    />
+  );
 }
 
 export function CreateAccount() {
   const router = useRouter();
-  return <CreateAccountForm onSubmit={() => router.push('/no-files')} />;
+  return <CreateAccountForm onCreated={() => router.push('/verify-email')} />;
+}
+
+export function VerifyEmail() {
+  return <VerifyEmailForm onVerified={() => enter('/')} />;
+}
+
+export function ForgotPassword() {
+  const router = useRouter();
+  return <ForgotPasswordForm onSent={() => router.push('/reset-password')} />;
+}
+
+export function ResetPassword() {
+  return <ResetPasswordForm onChanged={() => enter('/sign-in?reset=done')} />;
 }

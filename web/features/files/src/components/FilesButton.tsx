@@ -27,15 +27,7 @@ export function FilesButton(props: FileListProps) {
       >
         <Modal className="max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl bg-canvas px-5 pb-8 text-ink shadow-lift">
           <Dialog aria-label="Files" className="outline-0">
-            {({ close }) => (
-              <FileList
-                {...props}
-                onOpen={(id) => {
-                  close();
-                  props.onOpen(id);
-                }}
-              />
-            )}
+            <FileList {...props} />
           </Dialog>
         </Modal>
       </ModalOverlay>

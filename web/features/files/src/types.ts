@@ -4,8 +4,11 @@ export interface FileItem {
   id: string;
   name: string;
   hue: Hue;
-  pages: number;
+  /** In bytes. */
+  size: number;
   state: 'ready' | 'reading' | 'failed';
-  /** The line under the name: page count, progress, or what went wrong. */
+  /** The line under the name: size, progress, or what went wrong. */
   info: string;
+  /** For a failed file that may work the next time. */
+  canRetry?: boolean;
 }

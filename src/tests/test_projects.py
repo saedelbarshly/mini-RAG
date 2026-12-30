@@ -30,7 +30,14 @@ def send(client, path, project_id=1, token=None):
 
 
 def test_no_endpoint_is_missing_from_these_tests():
-    assert {route.path for router in (data_router, nlp_router) for route in router.routes} == set(REQUESTS)
+    paths = {route.path for router in (data_router, nlp_router) for route in router.routes}
+    # The list of files has no project id. Its tests are in test_files.py.
+    assert paths == set(REQUESTS) | {"/api/v1/data/files"}
+
+
+def test_the_list_of_files_needs_a_token(client, db):
+    assert client.get("/api/v1/data/files").status_code == 401
+    assert db("SELECT id FROM projects") == []
 
 
 @every_endpoint

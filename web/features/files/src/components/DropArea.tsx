@@ -1,21 +1,33 @@
 'use client';
 
+import { DropZone, isFileDropItem } from 'react-aria-components';
 import { Button, cx, hueClass, type Hue } from '@minirag/ui';
+import { RULES } from '../model/rules';
+import { FilePicker, type AddFiles } from './FilePicker';
 
 const pages: [Hue, string][] = [
   [
     'peach',
-    '-translate-x-[62px] -rotate-11 group-hover:-translate-x-[104px] group-hover:-rotate-16',
+    '-translate-x-[62px] -rotate-11 group-hover:-translate-x-[104px] group-hover:-rotate-16 group-data-drop-target:-translate-x-[104px] group-data-drop-target:-rotate-16',
   ],
-  ['mint', 'translate-x-[62px] rotate-11 group-hover:translate-x-[104px] group-hover:rotate-16'],
-  ['sky', '-translate-y-2 group-hover:-translate-y-4'],
+  [
+    'mint',
+    'translate-x-[62px] rotate-11 group-hover:translate-x-[104px] group-hover:rotate-16 group-data-drop-target:translate-x-[104px] group-data-drop-target:rotate-16',
+  ],
+  ['sky', '-translate-y-2 group-hover:-translate-y-4 group-data-drop-target:-translate-y-4'],
 ];
 
 /** Shown before the first file. The pages spread out when a file is near. */
-export function DropArea({ onChoose }: { onChoose: () => void }) {
+export function DropArea({ onAdd }: AddFiles) {
   return (
     <div className="grid flex-1 place-items-center p-7">
-      <div className="hue-lilac group w-full max-w-[620px] rounded-[28px] border-2 border-dashed border-line px-7 pt-12 pb-11 text-center transition-colors duration-250 hover:border-mid hover:bg-canvas">
+      <DropZone
+        aria-label="Drop files here"
+        onDrop={async ({ items }) =>
+          onAdd(await Promise.all(items.filter(isFileDropItem).map((item) => item.getFile())))
+        }
+        className="hue-lilac group w-full max-w-[620px] rounded-[28px] border-2 border-dashed border-line px-7 pt-12 pb-11 text-center transition-colors duration-250 hover:border-mid hover:bg-canvas data-drop-target:border-mid data-drop-target:bg-canvas"
+      >
         <div aria-hidden="true" className="relative mb-[30px] h-[168px]">
           {pages.map(([hue, position]) => (
             <span
@@ -35,9 +47,11 @@ export function DropArea({ onChoose }: { onChoose: () => void }) {
         <h1 className="font-display text-[26px] leading-tight font-[650] tracking-[-0.018em] md:text-[31px]">
           Drop in your first file
         </h1>
-        <p className="mt-2 mb-6 text-soft">PDF or plain text, up to 50 MB each</p>
-        <Button onPress={onChoose}>Choose files</Button>
-      </div>
+        <p className="mt-2 mb-6 text-soft">{RULES}</p>
+        <FilePicker onAdd={onAdd}>
+          <Button>Choose files</Button>
+        </FilePicker>
+      </DropZone>
     </div>
   );
 }

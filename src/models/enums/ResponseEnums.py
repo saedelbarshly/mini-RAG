@@ -12,6 +12,8 @@ class ResponseSignal(Enum):
 
     PROCESSING_SUCCESS  = "Processing_success"
     PROCESSING_FAILED  = "Processing_failed"
+    FILE_NOT_UTF8 = "file_not_utf8"
+    FILE_HAS_NO_TEXT = "file_has_no_text"
     
     PROJECT_NOT_FOUND = "project_not_found"
     INSERT_INTO_VECTOR_DB_ERROR = "insert_into_vector_db_error"
